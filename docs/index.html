@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CoreLedger Banking System | CodeAlpha Task 4</title>
+  <meta name="description" content="Object-oriented Banking System with Customer, Account, and Transaction management, deposits, withdrawals, fund transfers, and transaction history.">
+  <link rel="stylesheet" href="./styles.css">
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <a href="#main-workspace" class="skip-link visually-hidden">Skip to banking workspace</a>
+
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-text">
+        <p class="eyebrow">CodeAlpha C++ Task 4 &bull; OOP Banking System</p>
+        <h1>CoreLedger Banking System</h1>
+        <p class="subtitle">Manage customers and accounts, execute deposits, withdrawals, and atomic fund transfers, and inspect balances &amp; transaction receipts.</p>
+      </div>
+      <div class="topbar-actions">
+        <button type="button" id="btn-export-json" class="btn btn-secondary">Export JSON</button>
+        <button type="button" id="btn-export-csv" class="btn btn-secondary">Export CSV</button>
+        <button type="button" id="btn-reset-demo" class="btn btn-danger-ghost">Reset Demo</button>
+      </div>
+    </header>
+
+    <div id="status-banner" class="status-banner" role="status" aria-live="polite" hidden></div>
+
+    <!-- KPI Summary Row -->
+    <section class="kpi-grid" aria-label="Bank overview metrics">
+      <article class="kpi-card">
+        <span class="kpi-label">Total Deposits Held</span>
+        <strong class="kpi-value" id="kpi-total-balance">$0.00</strong>
+        <span class="kpi-meta" id="kpi-active-accounts">0 active accounts</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Registered Customers</span>
+        <strong class="kpi-value" id="kpi-customers-count">0</strong>
+        <span class="kpi-meta">Verified customer profiles</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Accounts Opened</span>
+        <strong class="kpi-value" id="kpi-accounts-count">0</strong>
+        <span class="kpi-meta" id="kpi-frozen-count">0 frozen / 0 closed</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Recorded Transactions</span>
+        <strong class="kpi-value" id="kpi-transactions-count">0</strong>
+        <span class="kpi-meta">Immutable ledger entries</span>
+      </article>
+    </section>
+
+    <main id="main-workspace" class="layout-grid" tabindex="-1">
+      <!-- Left Column: Operations Console (Transactions + Customer/Account Creation) -->
+      <section class="workspace-col" aria-label="Banking operations">
+        <!-- Money Movement Card -->
+        <article class="card">
+          <div class="card-header">
+            <h2>Banking Operations</h2>
+            <span class="badge">Atomic Ledger</span>
+          </div>
+
+          <div class="tabs-bar" role="tablist" aria-label="Transaction operation type">
+            <button type="button" role="tab" id="tab-deposit" class="tab-btn is-active" aria-selected="true" aria-controls="panel-deposit">Deposit</button>
+            <button type="button" role="tab" id="tab-withdraw" class="tab-btn" aria-selected="false" aria-controls="panel-withdraw">Withdraw</button>
+            <button type="button" role="tab" id="tab-transfer" class="tab-btn" aria-selected="false" aria-controls="panel-transfer">Transfer</button>
+          </div>
+
+          <!-- Deposit Form -->
+          <section id="panel-deposit" role="tabpanel" aria-labelledby="tab-deposit" class="tab-panel">
+            <form id="deposit-form" aria-labelledby="deposit-form-heading" novalidate>
+              <h3 id="deposit-form-heading" class="visually-hidden">Deposit Funds</h3>
+              <div class="field">
+                <label for="dep-account">Target Account <span aria-hidden="true">*</span></label>
+                <select id="dep-account" name="accountNumber" required aria-describedby="dep-account-hint dep-account-error"></select>
+                <span id="dep-account-hint" class="hint">Select an active account to credit.</span>
+                <span id="dep-account-error" class="field-error" hidden></span>
+              </div>
+
+              <div class="field">
+                <label for="dep-amount">Amount (USD) <span aria-hidden="true">*</span></label>
+                <input type="text" id="dep-amount" name="amount" inputmode="decimal" placeholder="250.00" required aria-describedby="dep-amount-hint dep-amount-error" enterkeyhint="next">
+                <span id="dep-amount-hint" class="hint">Enter a positive dollar amount (up to 2 decimal places).</span>
+                <span id="dep-amount-error" class="field-error" hidden></span>
+              </div>
+
+              <div class="field">
+                <label for="dep-note">Description / Note</label>
+                <input type="text" id="dep-note" name="note" maxlength="80" placeholder="Payroll deposit, cash, etc." enterkeyhint="done">
+              </div>
+
+              <div id="dep-preview" class="balance-preview" aria-live="polite"></div>
+
+              <button type="submit" id="dep-submit-btn" class="btn btn-primary btn-full">Deposit Funds</button>
+            </form>
+          </section>
+
+          <!-- Withdraw Form -->
+          <section id="panel-withdraw" role="tabpanel" aria-labelledby="tab-withdraw" class="tab-panel" hidden>
+            <form id="withdraw-form" aria-labelledby="withdraw-form-heading" novalidate>
+              <h3 id="withdraw-form-heading" class="visually-hidden">Withdraw Funds</h3>
+              <div class="field">
+                <label for="wd-account">Source Account <span aria-hidden="true">*</span></label>
+                <select id="wd-account" name="accountNumber" required aria-describedby="wd-account-hint wd-account-error"></select>
+                <span id="wd-account-hint" class="hint">Cannot exceed the available account balance.</span>
+                <span id="wd-account-error" class="field-error" hidden></span>
+              </div>
+
+              <div class="field">
+                <label for="wd-amount">Amount (USD) <span aria-hidden="true">*</span></label>
+                <input type="text" id="wd-amount" name="amount" inputmode="decimal" placeholder="100.00" required aria-describedby="wd-amount-hint wd-amount-error" enterkeyhint="next">
+                <span id="wd-amount-hint" class="hint">Enter a positive withdrawal amount.</span>
+                <span id="wd-amount-error" class="field-error" hidden></span>
+              </div>
+
+              <div class="field">
+                <label for="wd-note">Description / Note</label>
+                <input type="text" id="wd-note" name="note" maxlength="80" placeholder="ATM withdrawal, utility payment, etc." enterkeyhint="done">
+              </div>
+
+              <div id="wd-preview" class="balance-preview" aria-live="polite"></div>
+
+              <button type="submit" id="wd-submit-btn" class="btn btn-primary btn-full">Withdraw Funds</button>
+            </form>
+          </section>
+
+          <!-- Transfer Form -->
+          <section id="panel-transfer" role="tabpanel" aria-labelledby="tab-transfer" class="tab-panel" hidden>
+            <form id="transfer-form" aria-labelledby="transfer-form-heading" novalidate>
+              <h3 id="transfer-form-heading" class="visually-hidden">Transfer Funds</h3>
+              <div class="field">
+                <label for="tr-from">From Account <span aria-hidden="true">*</span></label>
+                <select id="tr-from" name="fromAccount" required aria-describedby="tr-from-error"></select>
+                <span id="tr-from-error" class="field-error" hidden></span>
+              </div>
+
+              <div class="field">
+                <label for="tr-to">To Account <span aria-hidden="true">*</span></label>
+                <select id="tr-to" name="toAccount" required aria-describedby="tr-to-error"></select>
+                <span id="tr-to-error" class="field-error" hidden></span>
+              </div>
+
+              <div class="field">
+                <label for="tr-amount">Transfer Amount (USD) <span aria-hidden="true">*</span></label>
+                <input type="text" id="tr-amount" name="amount" inputmode="decimal" placeholder="150.00" required aria-describedby="tr-amount-error" enterkeyhint="next">
+                <span id="tr-amount-error" class="field-error" hidden></span>
+              </div>
+
+              <div class="field">
+                <label for="tr-note">Transfer Reference</label>
+                <input type="text" id="tr-note" name="note" maxlength="80" placeholder="Invoice #104, rent split, etc." enterkeyhint="done">
+              </div>
+
+              <div id="tr-preview" class="balance-preview" aria-live="polite"></div>
+
+              <button type="submit" id="tr-submit-btn" class="btn btn-primary btn-full">Transfer Funds</button>
+            </form>
+          </section>
+        </article>
+
+        <!-- Customer & Account Creation Card -->
+        <article class="card">
+          <div class="card-header">
+            <h2>Customers &amp; Accounts</h2>
+            <span class="badge">Management</span>
+          </div>
+
+          <div class="tabs-bar" role="tablist" aria-label="Creation mode">
+            <button type="button" role="tab" id="tab-new-customer" class="tab-btn is-active" aria-selected="true" aria-controls="panel-new-customer">New Customer</button>
+            <button type="button" role="tab" id="tab-open-account" class="tab-btn" aria-selected="false" aria-controls="panel-open-account">Open Account</button>
+          </div>
+
+          <section id="panel-new-customer" role="tabpanel" aria-labelledby="tab-new-customer" class="tab-panel">
+            <form id="customer-form" aria-labelledby="customer-form-heading" novalidate>
+              <h3 id="customer-form-heading" class="visually-hidden">Create Customer</h3>
+              <div class="field">
+                <label for="cust-name">Full Name <span aria-hidden="true">*</span></label>
+                <input type="text" id="cust-name" name="fullName" autocomplete="name" required minlength="2" maxlength="80" placeholder="Meera Krishnan" aria-describedby="cust-name-error" enterkeyhint="next">
+                <span id="cust-name-error" class="field-error" hidden></span>
+              </div>
+
+              <div class="field">
+                <label for="cust-email">Email Address <span aria-hidden="true">*</span></label>
+                <input type="email" id="cust-email" name="email" autocomplete="email" autocorrect="off" autocapitalize="none" spellcheck="false" required placeholder="meera@example.com" aria-describedby="cust-email-error" enterkeyhint="next">
+                <span id="cust-email-error" class="field-error" hidden></span>
+              </div>
+
+              <div class="field">
+                <label for="cust-phone">Phone Number <span aria-hidden="true">*</span></label>
+                <input type="tel" id="cust-phone" name="phone" autocomplete="tel" required placeholder="+91-9876543210" aria-describedby="cust-phone-hint cust-phone-error" enterkeyhint="next">
+                <span id="cust-phone-hint" class="hint">7 to 15 digits (spaces, dashes, or + allowed).</span>
+                <span id="cust-phone-error" class="field-error" hidden></span>
+              </div>
+
+              <div class="field">
+                <label for="cust-address">Street Address <span aria-hidden="true">*</span></label>
+                <textarea id="cust-address" name="address" autocomplete="street-address" rows="2" maxlength="200" required placeholder="12 Residency Road, Bengaluru" aria-describedby="cust-address-error"></textarea>
+                <span id="cust-address-error" class="field-error" hidden></span>
+              </div>
+
+              <button type="submit" class="btn btn-secondary btn-full">Create Customer Profile</button>
+            </form>
+          </section>
+
+          <section id="panel-open-account" role="tabpanel" aria-labelledby="tab-open-account" class="tab-panel" hidden>
+            <form id="account-form" aria-labelledby="account-form-heading" novalidate>
+              <h3 id="account-form-heading" class="visually-hidden">Open New Account</h3>
+              <div class="field">
+                <label for="acc-customer">Customer Owner <span aria-hidden="true">*</span></label>
+                <select id="acc-customer" name="customerId" required aria-describedby="acc-customer-error"></select>
+                <span id="acc-customer-error" class="field-error" hidden></span>
+              </div>
+
+              <fieldset class="radio-fieldset">
+                <legend>Account Type <span aria-hidden="true">*</span></legend>
+                <div class="radio-group">
+                  <div class="radio-option">
+                    <input type="radio" id="type-checking" name="accountType" value="CHECKING" checked>
+                    <label for="type-checking">Checking</label>
+                  </div>
+                  <div class="radio-option">
+                    <input type="radio" id="type-savings" name="accountType" value="SAVINGS">
+                    <label for="type-savings">Savings</label>
+                  </div>
+                  <div class="radio-option">
+                    <input type="radio" id="type-business" name="accountType" value="BUSINESS">
+                    <label for="type-business">Business</label>
+                  </div>
+                </div>
+              </fieldset>
+
+              <div class="field">
+                <label for="acc-initial">Initial Deposit (USD)</label>
+                <input type="text" id="acc-initial" name="initialDeposit" inputmode="decimal" value="0.00" placeholder="0.00" aria-describedby="acc-initial-hint acc-initial-error" enterkeyhint="next">
+                <span id="acc-initial-hint" class="hint">Optional opening deposit ($0.00 or more).</span>
+                <span id="acc-initial-error" class="field-error" hidden></span>
+              </div>
+
+              <div class="field">
+                <label for="acc-note">Opening Note</label>
+                <input type="text" id="acc-note" name="note" maxlength="80" placeholder="Primary savings account" enterkeyhint="done">
+              </div>
+
+              <button type="submit" class="btn btn-secondary btn-full">Open Bank Account</button>
+            </form>
+          </section>
+        </article>
+      </section>
+
+      <!-- Right Column: Customer & Account Directory + Transaction History -->
+      <section class="directory-col" aria-label="Customer directory and transaction history">
+        <!-- Customer & Account Inspector -->
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2>Customer &amp; Account Inspector</h2>
+              <p class="card-sub">Select a customer to view profile details, account balances, status controls, and recent activity.</p>
+            </div>
+            <div class="header-actions">
+              <button type="button" id="btn-edit-customer" class="btn btn-sm btn-secondary">Edit Profile</button>
+            </div>
+          </div>
+
+          <div class="inspector-toolbar">
+            <div class="field field-inline">
+              <label for="inspector-customer-select">Customer</label>
+              <select id="inspector-customer-select"></select>
+            </div>
+            <div class="field field-inline">
+              <label for="inspector-account-select">Account Focus</label>
+              <select id="inspector-account-select"></select>
+            </div>
+          </div>
+
+          <div id="customer-summary-box" class="customer-summary-box"></div>
+
+          <div id="customer-accounts-list" class="accounts-grid" aria-label="Customer accounts"></div>
+        </article>
+
+        <!-- Transaction History & Filterable Ledger -->
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2>Recent Transactions &amp; Ledger</h2>
+              <p class="card-sub">Click any transaction row to inspect full transaction details &amp; receipt.</p>
+            </div>
+          </div>
+
+          <search class="ledger-filters" aria-label="Filter transactions">
+            <div class="filter-row">
+              <div class="field field-compact">
+                <label for="filter-account">Account</label>
+                <select id="filter-account">
+                  <option value="ALL">All Accounts</option>
+                </select>
+              </div>
+
+              <div class="field field-compact">
+                <label for="filter-type">Type</label>
+                <select id="filter-type">
+                  <option value="ALL">All Types</option>
+                  <option value="DEPOSIT">Deposit</option>
+                  <option value="WITHDRAWAL">Withdrawal</option>
+                  <option value="TRANSFER_OUT">Transfer Out</option>
+                  <option value="TRANSFER_IN">Transfer In</option>
+                </select>
+              </div>
+
+              <div class="field field-compact">
+                <label for="filter-limit">Show</label>
+                <select id="filter-limit">
+                  <option value="5">Last 5</option>
+                  <option value="10" selected>Last 10</option>
+                  <option value="25">Last 25</option>
+                  <option value="0">All</option>
+                </select>
+              </div>
+
+              <div class="field field-compact field-search">
+                <label for="filter-search">Search</label>
+                <input type="search" id="filter-search" placeholder="TxID, account, or note..." autocorrect="off" autocapitalize="none" spellcheck="false">
+              </div>
+            </div>
+          </search>
+
+          <div tabindex="0" role="region" aria-labelledby="ledger-caption" class="table-wrapper">
+            <table class="ledger-table">
+              <caption id="ledger-caption" class="visually-hidden">Bank transaction history ledger</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Tx ID</th>
+                  <th scope="col">Account</th>
+                  <th scope="col">Type</th>
+                  <th scope="col">Amount</th>
+                  <th scope="col">Balance After</th>
+                  <th scope="col">Details</th>
+                  <th scope="col">Timestamp</th>
+                </tr>
+              </thead>
+              <tbody id="ledger-tbody"></tbody>
+            </table>
+          </div>
+          <p id="ledger-empty" class="empty-state" hidden>No transactions match the selected filters.</p>
+        </article>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <p>CodeAlpha C++ Programming Internship &bull; Task 4: Banking System &bull; Mirrors OOP classes <code>Customer</code>, <code>Account</code>, and <code>Transaction</code> in <a href="../main.cpp">main.cpp</a>.</p>
+    </footer>
+  </div>
+
+  <!-- Edit Customer Modal Dialog -->
+  <dialog id="edit-customer-dialog" aria-labelledby="edit-customer-title" closedby="any">
+    <div class="dialog-header">
+      <h1 id="edit-customer-title">Edit Customer Profile</h1>
+      <form method="dialog">
+        <button type="submit" value="cancel" class="btn-icon" aria-label="Close dialog">&times;</button>
+      </form>
+    </div>
+    <form id="edit-customer-form" novalidate>
+      <input type="hidden" id="edit-cust-id" name="customerId">
+      <div class="field">
+        <label for="edit-cust-name">Full Name <span aria-hidden="true">*</span></label>
+        <input type="text" id="edit-cust-name" name="fullName" required minlength="2" maxlength="80" autofocus>
+      </div>
+      <div class="field">
+        <label for="edit-cust-email">Email Address <span aria-hidden="true">*</span></label>
+        <input type="email" id="edit-cust-email" name="email" autocorrect="off" autocapitalize="none" spellcheck="false" required>
+      </div>
+      <div class="field">
+        <label for="edit-cust-phone">Phone Number <span aria-hidden="true">*</span></label>
+        <input type="tel" id="edit-cust-phone" name="phone" required>
+      </div>
+      <div class="field">
+        <label for="edit-cust-address">Street Address <span aria-hidden="true">*</span></label>
+        <textarea id="edit-cust-address" name="address" rows="2" maxlength="200" required></textarea>
+      </div>
+      <p id="edit-customer-error" class="field-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" id="btn-cancel-edit" class="btn btn-secondary">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Changes</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Transaction Details / Receipt Modal Dialog -->
+  <dialog id="tx-detail-dialog" aria-labelledby="tx-detail-title" closedby="any">
+    <div class="dialog-header">
+      <h1 id="tx-detail-title">Transaction Receipt</h1>
+      <form method="dialog">
+        <button type="submit" value="close" class="btn-icon" aria-label="Close receipt">&times;</button>
+      </form>
+    </div>
+    <dl id="tx-detail-list" class="receipt-dl"></dl>
+    <div class="dialog-actions">
+      <button type="button" id="btn-copy-receipt" class="btn btn-secondary">Copy Receipt</button>
+      <form method="dialog">
+        <button type="submit" value="close" class="btn btn-primary" autofocus>Done</button>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- Confirm Reset Demo Modal Dialog -->
+  <dialog id="confirm-reset-dialog" aria-labelledby="confirm-reset-title" closedby="any">
+    <div class="dialog-header">
+      <h1 id="confirm-reset-title">Reset Banking Data?</h1>
+    </div>
+    <p class="dialog-body-text">This clears all custom customers, accounts, and transactions saved in your browser and restores the sample demo bank records.</p>
+    <form method="dialog" class="dialog-actions">
+      <button type="submit" value="cancel" class="btn btn-secondary" autofocus>Cancel</button>
+      <button type="submit" value="confirm" class="btn btn-danger">Reset to Demo</button>
+    </form>
+  </dialog>
+</body>
+</html>

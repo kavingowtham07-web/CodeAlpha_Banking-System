@@ -1,0 +1,14 @@
+# Compiled binaries
+*.exe
+*.out
+*.o
+*.obj
+banking_system
+
+# Local runtime data
+bank_data.db
+
+# Editor / OS
+.vscode/
+.DS_Store
+Thumbs.db
